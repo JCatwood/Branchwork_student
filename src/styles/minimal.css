@@ -87,6 +87,53 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
     background: var(--surface);
     box-shadow: var(--shadow);
 }
+
+.gradebook-panel {
+    margin: 0 0 32px;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+.gradebook-panel h2 { margin: 4px 0 0; }
+.gradebook-panel > p { color: var(--muted); }
+.gradebook-heading, .grade-category-heading, .gradebook-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+}
+.final-grade-result { text-align: right; }
+.final-grade-result span { display: block; color: var(--muted); font-size: 0.8rem; }
+.final-grade-result strong { color: var(--success); font-size: 1.8rem; }
+.gradebook-note, .gradebook-disclaimer { font-size: 0.9rem; }
+.grade-category { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); }
+.grade-category h3 { margin: 0; }
+.grade-category-heading span, .grade-pending, .score-source {
+    color: var(--muted);
+    font-size: 0.86rem;
+}
+.grade-table { width: 100%; border-collapse: collapse; }
+.grade-table th, .grade-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+.grade-table th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+.grade-input-label { display: inline-flex; align-items: center; gap: 7px; }
+.grade-score-input { width: 88px !important; padding: 7px 9px !important; }
+.score-source { display: block; }
+.grade-dropped { color: var(--muted); background: var(--background); }
+.grade-dropped td:first-child { text-decoration: line-through; }
+.gradebook-actions { justify-content: flex-start; flex-wrap: wrap; margin-top: 22px; }
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
 .git-panel h2 { margin: 4px 0 0; }
 .git-panel > p { color: var(--muted); }
 .git-panel-heading, .git-actions, .card-actions {
@@ -186,11 +233,13 @@ textarea { resize: vertical; }
 }
 
 @media (max-width: 620px) {
-    .header-content, .form-actions, .git-panel-heading, .git-actions {
+    .header-content, .form-actions, .git-panel-heading, .git-actions,
+    .gradebook-heading, .grade-category-heading {
         align-items: flex-start;
         flex-direction: column;
         justify-content: center;
     }
+    .final-grade-result { text-align: left; }
     .student-label { padding-bottom: 12px; }
     .score-panel { flex-wrap: wrap; }
 }

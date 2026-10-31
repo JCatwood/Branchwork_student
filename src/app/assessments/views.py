@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib import messages
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import redirect, render
@@ -9,6 +12,11 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from .grade_calculator import (
+    GradePolicyError,
+    build_gradebook,
+    load_grading_policy,
+)
 from .git_service import (
     GitOperationError,
     get_git_status,
@@ -33,7 +41,7 @@ def _is_past_due(definition) -> bool:
     due_at = definition.get("due_at")
     return due_at is not None and timezone.now() >= due_at
 
-def _content_error(request, error: ContentError):
+def _content_error(request, error: Exception):
     return render(request, "assessments/error.html", {"error": error}, status=500)
 
 
@@ -98,6 +106,8 @@ def home(request):
     """List every homework and exam discovered in ``src/data``."""
     try:
         summaries = []
+        assessment_details = {}
+        official_scores = {}
         for definition in list_assessments():
             saved = load_answers(definition["id"])
             solution = load_solution(definition["id"])
@@ -106,6 +116,18 @@ def home(request):
             if solution is not None:
                 questions = [dict(question) for question in definition["questions"]]
                 report = _review_context(questions, solution)
+                if report["complete"]:
+                    official_scores[definition["id"]] = {
+                        "points_awarded": report["points_awarded"],
+                        "points_possible": report["total_points"],
+                    }
+            assessment_details[definition["id"]] = {
+                "title": definition["title"],
+                "points_possible": sum(
+                    float(question["points"])
+                    for question in definition["questions"]
+                ),
+            }
             summaries.append(
                 {
                     "id": definition["id"],
@@ -124,7 +146,18 @@ def home(request):
                     ),
                 }
             )
-    except ContentError as exc:
+        policy = load_grading_policy(Path(settings.GRADING_POLICY))
+        gradebook = (
+            build_gradebook(
+                policy,
+                assessment_details,
+                official_scores,
+                request.GET,
+            )
+            if policy is not None
+            else None
+        )
+    except (ContentError, GradePolicyError) as exc:
         return _content_error(request, exc)
     return render(
         request,
@@ -132,6 +165,7 @@ def home(request):
         {
             "assessments": summaries,
             "git_status": get_git_status(),
+            "gradebook": gradebook,
         },
     )
 

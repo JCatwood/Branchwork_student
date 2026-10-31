@@ -1,0 +1,66 @@
+# List every item that contributes to the final grade, including assessments
+# that have not been published yet. Category weights must add to 100.
+title: Final score calculator
+description: Enter expected scores for work that has not been graded yet.
+
+categories:
+  - id: attendance
+    label: Attendance
+    weight: 15
+    drop_lowest: 0
+    items:
+      - id: attendance
+        label: Attendance
+        points_possible: 100
+
+  - id: homework
+    label: Homework
+    weight: 25
+    drop_lowest: 1  # Change to 1 to drop the lowest homework, for example.
+    items:
+      - id: homework_01
+        assessment: homework_01
+        label: Homework 1
+        points_possible: 100
+      - id: homework_02
+        assessment: homework_02
+        label: Homework 2
+        points_possible: 100
+      - id: homework_03
+        assessment: homework_03
+        label: Homework 3
+        points_possible: 100
+      - id: homework_04
+        assessment: homework_04
+        label: Homework 4
+        points_possible: 100
+      - id: homework_05
+        assessment: homework_05
+        label: Homework 5
+        points_possible: 100
+      - id: homework_06
+        assessment: homework_06
+        label: Homework 6
+        points_possible: 100
+      - id: homework_07
+        assessment: homework_07
+        label: Homework 7
+        points_possible: 100
+
+  - id: exam
+    label: Exam
+    weight: 60
+    drop_lowest: 0
+    items:
+      - id: exam_01
+        assessment: exam_01
+        label: Exam 1
+        points_possible: 100
+      - id: exam_02
+        assessment: exam_01
+        label: Exam 2
+        points_possible: 100
+      - id: exam_03
+        assessment: exam_01
+        label: Exam 3
+        points_possible: 100
