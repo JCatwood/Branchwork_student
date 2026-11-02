@@ -57,10 +57,10 @@ categories:
         label: Exam 1
         points_possible: 100
       - id: exam_02
-        assessment: exam_01
+        assessment: exam_02
         label: Exam 2
         points_possible: 100
       - id: exam_03
-        assessment: exam_01
+        assessment: exam_03
         label: Exam 3
         points_possible: 100
