@@ -76,4 +76,5 @@ Open <http://127.0.0.1:8000/>. To stop the app, click `Ctrl+C` in the same termi
 - When you are ready to submit your homework to the instructor, click **Submit to GitHub**. This will submit your homework to the GitHub server accessible by your instructor.
 - After clicking **Submit to GitHub**, please confirm that Branchwork reports a successful GitHub push and commit ID.
 - You may make modifications and submit again before the due date.
+- **Automatic submission:** if Branchwork is running when an assessment's due time arrives, it automatically submits your saved answers for that assessment to GitHub (only if you saved answers at least once). Unsaved changes in an open page are not included, so click **Save answers** often. Results appear on the homepage and in the terminal. Nothing is submitted automatically while the app is stopped.
 

@@ -305,7 +305,9 @@ def _unexpected_ahead_paths(branch: str) -> list[str]:
     ]
 
 
-def submit_answer(assessment_id: str, title: str) -> GitResult:
+def submit_answer(
+    assessment_id: str, title: str, automatic: bool = False
+) -> GitResult:
     """Commit exactly one saved-answer JSON file and push ``main``."""
     if not SAFE_ASSESSMENT_ID.fullmatch(assessment_id):
         raise GitOperationError("The assessment ID is not safe for a filename.")
@@ -360,7 +362,8 @@ def submit_answer(assessment_id: str, title: str) -> GitResult:
                 _run_git(
                     "commit",
                     "-m",
-                    f"Submit {clean_title} ({assessment_id})",
+                    f"{'Auto-submit' if automatic else 'Submit'} "
+                    f"{clean_title} ({assessment_id})",
                 )
                 commit_created = True
 

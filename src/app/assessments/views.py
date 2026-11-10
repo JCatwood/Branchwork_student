@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from . import auto_submit
 from .grade_calculator import (
     GradePolicyError,
     build_gradebook,
@@ -166,6 +167,8 @@ def home(request):
             "assessments": summaries,
             "git_status": get_git_status(),
             "gradebook": gradebook,
+            "auto_submit_enabled": settings.AUTO_SUBMIT_ENABLED,
+            "auto_submit_events": list(reversed(auto_submit.EVENTS)),
         },
     )
 

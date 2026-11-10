@@ -15,6 +15,7 @@ from .git_service import (
     pull_updates,
     submit_answer,
 )
+from .auto_submit import AutoSubmitter
 from .repository import load_answers
 
 
@@ -253,3 +254,34 @@ class GitServiceTests(SimpleTestCase):
 
         with self.assertRaisesRegex(GitOperationError, "already has staged"):
             submit_answer("homework_01", "Homework 1")
+
+
+class AutoSubmitterTests(SimpleTestCase):
+    def test_submits_once_at_due_time_only_when_answers_exist(self):
+        from datetime import datetime, timedelta, timezone
+
+        start = datetime(2026, 11, 11, 20, 0, tzinfo=timezone.utc)
+        clock = {"now": start}
+        items = [
+            {"id": "old", "title": "Old", "due_at": start - timedelta(hours=1)},
+            {"id": "exam", "title": "Exam", "due_at": start + timedelta(minutes=5)},
+            {"id": "blank", "title": "Blank", "due_at": start + timedelta(minutes=5)},
+        ]
+        submitted = []
+        submitter = AutoSubmitter(
+            list_assessments=lambda: items,
+            answer_exists=lambda assessment_id: assessment_id != "blank",
+            solution_exists=lambda assessment_id: False,
+            submit=lambda assessment_id, title: submitted.append(assessment_id),
+            now=lambda: clock["now"],
+        )
+
+        self.assertEqual(submitter.run_once(), 60.0)
+        clock["now"] = start + timedelta(minutes=4, seconds=50)
+        self.assertEqual(submitter.run_once(), 10.0)
+        self.assertEqual(submitted, [])
+
+        clock["now"] = start + timedelta(minutes=5)
+        submitter.run_once()
+        submitter.run_once()
+        self.assertEqual(submitted, ["exam"])

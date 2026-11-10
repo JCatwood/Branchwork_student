@@ -40,6 +40,19 @@
         </form>
         <span>Downloads updates from the <code>main</code> branch without creating a merge commit.</span>
     </div>
+
+    {% if auto_submit_enabled %}
+    <p class="git-detail">
+        <strong>Automatic submission:</strong> while this app is running, your
+        saved answers are submitted to GitHub at each due time. Unsaved changes
+        in an open page are not included, so click <strong>Save answers</strong> often.
+    </p>
+    {% for event in auto_submit_events %}
+        <div class="notice {% if event.ok %}notice-success{% else %}notice-error{% endif %}">
+            {{ event.time|date:"M j, g:i:s A T" }} · {{ event.title }}: {{ event.message }}
+        </div>
+    {% endfor %}
+    {% endif %}
 </section>
 
 {% if gradebook %}

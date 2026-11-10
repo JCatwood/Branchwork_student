@@ -73,6 +73,11 @@ GIT_TEMPLATE_REMOTE = os.environ.get(
     "https://github.com/JCatwood/Branchwork_student.git",
 )
 GIT_TIMEOUT_SECONDS = int(os.environ.get("BRANCHWORK_GIT_TIMEOUT", "45"))
+# While the app is running, commit and push student_answer/<id>.json at each
+# assessment's due time if that file exists.
+AUTO_SUBMIT_ENABLED = os.environ.get(
+    "BRANCHWORK_AUTO_SUBMIT", "true"
+).lower() in {"1", "true", "yes"}
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "America/Chicago"
