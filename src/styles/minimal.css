@@ -96,7 +96,28 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
     background: var(--surface);
     box-shadow: var(--shadow);
 }
+.gradebook-panel h1 { margin: 4px 0 0; }
 .gradebook-panel h2 { margin: 4px 0 0; }
+.grade-category h2 { margin: 0; font-size: 1.15rem; }
+.gradebook-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    margin: 0 0 64px;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+.gradebook-link h2 { margin: 4px 0 0; }
+.gradebook-link p:last-child { margin-bottom: 0; color: var(--muted); }
+.back-link { margin: 0 0 16px; }
+.category-scores { display: flex; gap: 22px; margin: 0; text-align: right; }
+.category-scores dt { color: var(--muted); font-size: 0.78rem; }
+.category-scores dd { margin: 2px 0 0; font-size: 1.05rem; }
+.grade-category-heading { align-items: flex-start; margin-bottom: 10px; }
 .gradebook-panel > p { color: var(--muted); }
 .gradebook-heading, .grade-category-heading, .gradebook-actions {
     display: flex;
@@ -240,6 +261,7 @@ textarea { resize: vertical; }
         justify-content: center;
     }
     .final-grade-result { text-align: left; }
+    .gradebook-link, .category-scores { flex-direction: column; align-items: flex-start; text-align: left; }
     .student-label { padding-bottom: 12px; }
     .score-panel { flex-wrap: wrap; }
 }

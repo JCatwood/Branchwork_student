@@ -1,270 +1,213 @@
-"""Load a grading policy and calculate a student's projected final grade."""
+"""Project a student's final score with the instructor's final_grade_policy.py.
+
+``final_grade_policy.py`` at the repository root is the same file the
+instructor's dashboard uses, so published scores are combined exactly as the
+instructor combines them. Students may add hypothetical percentages for items
+that have no published score yet.
+"""
 
 from __future__ import annotations
 
-import re
+import importlib.util
+import math
+import sys
+from dataclasses import replace
 from pathlib import Path
-from typing import Any, Mapping
+from types import ModuleType, SimpleNamespace
+from typing import Any, Mapping, Optional
 
-import yaml
 
-
-SAFE_ID = re.compile(r"^[A-Za-z0-9_-]+$")
+_POLICY_MODULE = "branchwork_final_grade_policy"
 
 
 class GradePolicyError(ValueError):
-    """The instructor-managed grading policy is invalid."""
+    """The instructor-managed grading policy is missing or invalid."""
 
 
-def _positive_number(value: Any, location: str) -> float:
+def _finite(value: Any) -> bool:
     try:
-        number = float(value)
-    except (TypeError, ValueError) as exc:
-        raise GradePolicyError(f"{location} must be a number") from exc
-    if number <= 0:
-        raise GradePolicyError(f"{location} must be greater than zero")
-    return number
+        return math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
 
 
-def load_grading_policy(path: Path) -> dict[str, Any] | None:
-    """Read and validate the optional repository-level grading policy."""
+def load_grading_policy(path: Path) -> ModuleType | None:
+    """Import a fresh copy of final_grade_policy.py, or None if it is absent."""
     if not path.is_file():
         return None
-
+    spec = importlib.util.spec_from_file_location(_POLICY_MODULE, path)
+    module = importlib.util.module_from_spec(spec)
+    # dataclasses look the module up in sys.modules while it executes.
+    sys.modules[_POLICY_MODULE] = module
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    except (OSError, yaml.YAMLError) as exc:
-        raise GradePolicyError(f"Cannot read {path.name}: {exc}") from exc
-    if not isinstance(data, dict):
-        raise GradePolicyError(f"{path.name} must contain a YAML mapping")
-
-    raw_categories = data.get("categories")
-    if not isinstance(raw_categories, list) or not raw_categories:
-        raise GradePolicyError(f"{path.name} needs a non-empty categories list")
-
-    categories = []
-    category_ids: set[str] = set()
-    item_ids: set[str] = set()
-    total_weight = 0.0
-
-    for category_number, raw_category in enumerate(raw_categories, start=1):
-        if not isinstance(raw_category, dict):
-            raise GradePolicyError(
-                f"Category {category_number} in {path.name} must be a mapping"
-            )
-
-        category_id = str(raw_category.get("id", ""))
-        if not SAFE_ID.fullmatch(category_id) or category_id in category_ids:
-            raise GradePolicyError(
-                f"Category {category_number} needs a unique simple id"
-            )
-        category_ids.add(category_id)
-
-        weight = _positive_number(
-            raw_category.get("weight"), f"Weight for category {category_id}"
-        )
-        total_weight += weight
-
-        raw_items = raw_category.get("items")
-        if not isinstance(raw_items, list) or not raw_items:
-            raise GradePolicyError(
-                f"Category {category_id} needs a non-empty items list"
-            )
-
-        items = []
-        for item_number, raw_item in enumerate(raw_items, start=1):
-            if not isinstance(raw_item, dict):
-                raise GradePolicyError(
-                    f"Item {item_number} in category {category_id} must be a mapping"
-                )
-
-            item_id = str(raw_item.get("id", ""))
-            if not SAFE_ID.fullmatch(item_id) or item_id in item_ids:
-                raise GradePolicyError(
-                    f"Item {item_number} in category {category_id} needs a "
-                    "globally unique simple id"
-                )
-            item_ids.add(item_id)
-
-            assessment_id = str(raw_item.get("assessment", "")).strip()
-            if assessment_id and not SAFE_ID.fullmatch(assessment_id):
-                raise GradePolicyError(
-                    f"Assessment for item {item_id} must be a simple id"
-                )
-
-            points_possible = _positive_number(
-                raw_item.get("points_possible"),
-                f"points_possible for item {item_id}",
-            )
-            items.append(
-                {
-                    "id": item_id,
-                    "label": str(
-                        raw_item.get(
-                            "label", item_id.replace("_", " ").title()
-                        )
-                    ),
-                    "assessment": assessment_id,
-                    "points_possible": points_possible,
-                }
-            )
-
-        try:
-            drop_lowest = int(raw_category.get("drop_lowest", 0))
-        except (TypeError, ValueError) as exc:
-            raise GradePolicyError(
-                f"drop_lowest for category {category_id} must be an integer"
-            ) from exc
-        if drop_lowest < 0 or drop_lowest >= len(items):
-            raise GradePolicyError(
-                f"drop_lowest for category {category_id} must be between 0 "
-                f"and {len(items) - 1}"
-            )
-
-        categories.append(
-            {
-                "id": category_id,
-                "label": str(
-                    raw_category.get(
-                        "label", category_id.replace("_", " ").title()
-                    )
-                ),
-                "weight": weight,
-                "drop_lowest": drop_lowest,
-                "items": items,
-            }
-        )
-
-    if abs(total_weight - 100.0) > 0.001:
+        spec.loader.exec_module(module)
+    except Exception as exc:
+        sys.modules.pop(_POLICY_MODULE, None)
         raise GradePolicyError(
-            f"Category weights in {path.name} must add to 100, not {total_weight:g}"
-        )
+            f"{path.name} could not be loaded: {type(exc).__name__}: {exc}"
+        ) from exc
 
-    return {
-        "title": str(data.get("title", "Final grade estimator")),
-        "description": str(data.get("description", "")),
-        "categories": categories,
-        "total_weight": total_weight,
-    }
+    categories = getattr(module, "CATEGORIES", None)
+    if not isinstance(categories, (list, tuple)) or not categories:
+        raise GradePolicyError(f"{path.name} needs a non-empty CATEGORIES list")
+    if len({category.id for category in categories}) != len(categories):
+        raise GradePolicyError(f"Category ids in {path.name} must be unique")
+    total = sum(float(category.weight) for category in categories)
+    if not math.isclose(total, 100.0, abs_tol=1e-6):
+        raise GradePolicyError(
+            f"Category weights in {path.name} must add to 100, not {total:g}"
+        )
+    if getattr(module, "UNSCORED_ITEMS", None) not in {"exclude", "zero"}:
+        raise GradePolicyError("UNSCORED_ITEMS must be 'exclude' or 'zero'")
+    return module
+
+
+def _weighted_mean(pairs: list[tuple[float, float]]) -> Optional[float]:
+    total_weight = sum(weight for _, weight in pairs)
+    if total_weight <= 0:
+        return None
+    return sum(score * weight for score, weight in pairs) / total_weight
+
+
+def _hypothetical(raw_value: str, label: str, errors: list[str]) -> Optional[float]:
+    if not raw_value:
+        return None
+    try:
+        value = float(raw_value)
+    except ValueError:
+        errors.append(f"{label} must be a number.")
+        return None
+    if not 0 <= value <= 100:
+        errors.append(f"{label} must be between 0 and 100.")
+        return None
+    return value
 
 
 def build_gradebook(
-    policy: dict[str, Any],
+    policy: ModuleType,
+    student: Mapping[str, str],
     assessments: Mapping[str, Mapping[str, Any]],
     official_scores: Mapping[str, Mapping[str, float]],
     submitted_scores: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Combine official and hypothetical scores and calculate the final grade."""
+    """Combine published and hypothetical scores under the policy.
+
+    ``assessments`` maps assessment IDs to {"title": ...}; ``official_scores``
+    maps fully graded assessment IDs to points awarded and possible.
+    """
+    ItemScore = policy.ItemScore
+    zero_unscored = policy.UNSCORED_ITEMS == "zero"
+    student_ns = SimpleNamespace(**student)
+    errors: list[str] = []
     categories = []
-    errors = []
-    missing_count = 0
-    final_score = 0.0
 
-    for category_definition in policy["categories"]:
+    for category in policy.CATEGORIES:
+        rows = []          # display rows, aligned with the items list
         items = []
-        category_has_error = False
-
-        for item_definition in category_definition["items"]:
-            item = dict(item_definition)
-            assessment_id = item["assessment"]
-            assessment = assessments.get(assessment_id) if assessment_id else None
-            if assessment:
-                item["label"] = str(assessment.get("title") or item["label"])
-
-            input_name = f"grade_{item['id']}"
-            raw_value = str(submitted_scores.get(input_name, "")).strip()
-            official = official_scores.get(assessment_id) if assessment_id else None
-
-            percentage = None
-            points_awarded = None
-            assessment_total = None
-            source = "missing"
-
-            if official is not None:
-                points_awarded = float(official["points_awarded"])
-                assessment_total = float(official["points_possible"])
-
-                if assessment_total > 0:
-                    percentage = 100.0 * points_awarded / assessment_total
-                    source = "official"
-
-            elif raw_value:
-                try:
-                    percentage = float(raw_value)
-                except ValueError:
-                    errors.append(f"{item['label']} must be a number.")
-                    category_has_error = True
+        if category.source is not None:
+            try:
+                sourced = list(category.source(student_ns))
+            except Exception as exc:
+                errors.append(f"{category.label}: {type(exc).__name__}: {exc}")
+                sourced = []
+            for item in sourced:
+                items.append(item)
+                rows.append({"source": "official", "input_name": "", "raw_value": ""})
+        else:
+            for assessment_id in category.items:
+                title = str(
+                    assessments.get(assessment_id, {}).get("title")
+                    or assessment_id.replace("_", " ").title()
+                )
+                input_name = f"grade_{assessment_id}"
+                raw_value = str(submitted_scores.get(input_name, "")).strip()
+                official = official_scores.get(assessment_id)
+                row = {"input_name": input_name, "raw_value": raw_value}
+                if official is not None and official["points_possible"] > 0:
+                    score = 100.0 * official["points_awarded"] / official["points_possible"]
+                    row.update(
+                        source="official",
+                        points_awarded=official["points_awarded"],
+                        points_possible=official["points_possible"],
+                    )
                 else:
-                    if not 0 <= percentage <= 100:
-                        errors.append(
-                            f"{item['label']} must be between 0 and 100."
-                        )
-                        percentage = None
-                        category_has_error = True
-                    else:
-                        source = "hypothetical"
+                    score = _hypothetical(raw_value, title, errors)
+                    row["source"] = "hypothetical" if score is not None else "missing"
+                items.append(ItemScore(id=assessment_id, label=title, score=score))
+                rows.append(row)
 
-            if percentage is None:
-                missing_count += 1
+        items = [
+            replace(item, weight=float(category.item_weights.get(item.id, item.weight)))
+            for item in items
+        ]
+        if zero_unscored:
+            items = [
+                replace(item, score=0.0, note="counted as 0") if item.score is None else item
+                for item in items
+            ]
 
-            item.update(
-                {
-                    "input_name": input_name,
-                    "raw_value": raw_value,
-                    "source": source,
-                    "percentage": percentage,
-                    "points_awarded": points_awarded,
-                    "assessment_total": assessment_total,
-                    "dropped": False,
-                }
-            )
-            items.append(item)
+        # Raw weighted average: every available score, before the policy.
+        raw_average = _weighted_mean([
+            (float(item.score), float(item.weight))
+            for item in items if item.score is not None and item.weight > 0
+        ])
 
-        complete = not category_has_error and all(
-            item["percentage"] is not None for item in items
-        )
-        category_percentage = None
-        contribution = None
+        processed = items
+        if category.process is not None:
+            try:
+                processed = list(category.process(items))
+            except Exception as exc:
+                errors.append(f"{category.label}: {type(exc).__name__}: {exc}")
+        if len(processed) != len(items) or any(
+            not isinstance(item, ItemScore)
+            or (item.score is not None and not _finite(item.score))
+            for item in processed
+        ):
+            errors.append(f"{category.label}: the policy returned invalid items.")
+            processed = items
 
-        if complete:
-            drop_count = category_definition["drop_lowest"]
-            drop_indices = sorted(
-                range(len(items)),
-                key=lambda index: (items[index]["percentage"], index),
-            )[:drop_count]
-            for index in drop_indices:
-                items[index]["dropped"] = True
+        counted = [item for item in processed if not item.dropped and item.weight > 0]
+        policy_score = _weighted_mean([
+            (float(item.score), float(item.weight))
+            for item in counted if item.score is not None
+        ])
+        pending = sum(1 for item in counted if item.score is None)
+        if policy_score is None and zero_unscored:
+            policy_score = 0.0
 
-            counted_items = [item for item in items if not item["dropped"]]
-            counted_weight = sum(
-                item["points_possible"] for item in counted_items
-            )
+        categories.append({
+            "id": category.id,
+            "label": category.label,
+            "weight": float(category.weight),
+            "policy_name": category.policy_label,
+            "is_source": category.source is not None,
+            "raw_average": raw_average,
+            "score": policy_score,
+            "pending": pending,
+            "contribution": (
+                None if policy_score is None
+                else policy_score * float(category.weight) / 100.0
+            ),
+            "rows": [
+                {**row, "item": item, "original": original}
+                for row, item, original in zip(rows, processed, items)
+            ],
+        })
 
-            category_percentage = sum(
-                item["percentage"] * item["points_possible"]
-                for item in counted_items
-            ) / counted_weight
-            contribution = (
-                category_percentage * category_definition["weight"] / 100.0
-            )
-            final_score += contribution
-
-        categories.append(
-            {
-                **category_definition,
-                "items": items,
-                "complete": complete,
-                "percentage": category_percentage,
-                "contribution": contribution,
-            }
-        )
-
-    complete = missing_count == 0 and not errors
+    available = [c for c in categories if c["score"] is not None and c["weight"] > 0]
+    final_score = _weighted_mean([(c["score"], c["weight"]) for c in available])
+    missing_count = sum(c["pending"] for c in categories) + sum(
+        1 for c in categories if c["score"] is None and c["weight"] > 0
+    )
     return {
-        **policy,
         "categories": categories,
         "errors": errors,
+        "final_score": final_score,
         "missing_count": missing_count,
-        "complete": complete,
-        "final_score": final_score if complete else None,
+        "complete": missing_count == 0 and not errors,
+        "unscored_items": policy.UNSCORED_ITEMS,
+        "uses_hypothetical": any(
+            row["source"] == "hypothetical"
+            for category in categories for row in category["rows"]
+        ),
     }

@@ -16,7 +16,8 @@ STYLE_DIR = SRC_DIR / "styles"
 ANSWER_DIR = REPOSITORY_ROOT / "student_answer"
 SOLUTION_DIR = REPOSITORY_ROOT / "correct_solution"
 STUDENT_CONFIG = REPOSITORY_ROOT / "student.yaml"
-GRADING_POLICY = REPOSITORY_ROOT / "grading_policy.yaml"
+# Shared with the instructor dashboard; see final_grade_policy.py.
+FINAL_GRADE_POLICY = REPOSITORY_ROOT / "final_grade_policy.py"
 
 SECRET_KEY = os.environ.get(
     "DJANGO_SECRET_KEY", "local-course-app-key-not-for-shared-deployment"

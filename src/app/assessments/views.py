@@ -103,62 +103,50 @@ def _review_context(questions, solution):
     }
 
 
+def _collect_assessments():
+    """Summaries for the homepage plus the data the grade calculator needs."""
+    summaries = []
+    assessment_details = {}
+    official_scores = {}
+    for definition in list_assessments():
+        solution = load_solution(definition["id"])
+        past_due = _is_past_due(definition)
+        report = None
+        if solution is not None:
+            questions = [dict(question) for question in definition["questions"]]
+            report = _review_context(questions, solution)
+            if report["complete"]:
+                official_scores[definition["id"]] = {
+                    "points_awarded": report["points_awarded"],
+                    "points_possible": report["total_points"],
+                }
+        assessment_details[definition["id"]] = {"title": definition["title"]}
+        summaries.append(
+            {
+                "id": definition["id"],
+                "title": definition["title"],
+                "kind": definition["kind"],
+                "description": definition.get("description", ""),
+                "submitted": answer_path(definition["id"]).is_file(),
+                "solution_available": solution is not None,
+                "report": report,
+                "due_at": definition["due_at"],
+                "past_due": past_due,
+                "can_submit": (
+                    answer_path(definition["id"]).is_file()
+                    and not past_due
+                    and solution is None
+                ),
+            }
+        )
+    return summaries, assessment_details, official_scores
+
+
 def home(request):
     """List every homework and exam discovered in ``src/data``."""
     try:
-        summaries = []
-        assessment_details = {}
-        official_scores = {}
-        for definition in list_assessments():
-            saved = load_answers(definition["id"])
-            solution = load_solution(definition["id"])
-            past_due = _is_past_due(definition)
-            report = None
-            if solution is not None:
-                questions = [dict(question) for question in definition["questions"]]
-                report = _review_context(questions, solution)
-                if report["complete"]:
-                    official_scores[definition["id"]] = {
-                        "points_awarded": report["points_awarded"],
-                        "points_possible": report["total_points"],
-                    }
-            assessment_details[definition["id"]] = {
-                "title": definition["title"],
-                "points_possible": sum(
-                    float(question["points"])
-                    for question in definition["questions"]
-                ),
-            }
-            summaries.append(
-                {
-                    "id": definition["id"],
-                    "title": definition["title"],
-                    "kind": definition["kind"],
-                    "description": definition.get("description", ""),
-                    "submitted": answer_path(definition["id"]).is_file(),
-                    "solution_available": solution is not None,
-                    "report": report,
-                    "due_at": definition["due_at"],
-                    "past_due": past_due,
-                    "can_submit": (
-                        answer_path(definition["id"]).is_file()
-                        and not past_due
-                        and solution is None
-                    ),
-                }
-            )
-        policy = load_grading_policy(Path(settings.GRADING_POLICY))
-        gradebook = (
-            build_gradebook(
-                policy,
-                assessment_details,
-                official_scores,
-                request.GET,
-            )
-            if policy is not None
-            else None
-        )
-    except (ContentError, GradePolicyError) as exc:
+        summaries, _, _ = _collect_assessments()
+    except ContentError as exc:
         return _content_error(request, exc)
     return render(
         request,
@@ -166,10 +154,38 @@ def home(request):
         {
             "assessments": summaries,
             "git_status": get_git_status(),
-            "gradebook": gradebook,
+            "has_grade_policy": Path(settings.FINAL_GRADE_POLICY).is_file(),
             "auto_submit_enabled": settings.AUTO_SUBMIT_ENABLED,
             "auto_submit_events": list(reversed(auto_submit.EVENTS)),
         },
+    )
+
+
+def grade_calculator(request):
+    """Project the final score from published and hypothetical scores."""
+    try:
+        policy = load_grading_policy(Path(settings.FINAL_GRADE_POLICY))
+        gradebook = None
+        if policy is not None:
+            _, assessment_details, official_scores = _collect_assessments()
+            config = load_student_config()
+            gradebook = build_gradebook(
+                policy,
+                {
+                    "name": config["student_id"],
+                    "student_id": config["student_id"],
+                    "directory_name": Path(settings.REPOSITORY_ROOT).name,
+                },
+                assessment_details,
+                official_scores,
+                request.GET,
+            )
+    except (ContentError, GradePolicyError) as exc:
+        return _content_error(request, exc)
+    return render(
+        request,
+        "assessments/grades.html",
+        {"gradebook": gradebook},
     )
 
 

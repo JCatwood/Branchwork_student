@@ -55,123 +55,14 @@
     {% endif %}
 </section>
 
-{% if gradebook %}
-<section class="gradebook-panel">
-    <div class="gradebook-heading">
-        <div>
-            <p class="eyebrow">Grade calculator</p>
-            <h2>{{ gradebook.title }}</h2>
-        </div>
-        {% if gradebook.complete %}
-            <div class="final-grade-result">
-                <span>Projected final score</span>
-                <strong>{{ gradebook.final_score|floatformat:2 }}%</strong>
-            </div>
-        {% else %}
-            <span class="status">{{ gradebook.missing_count }} score{{ gradebook.missing_count|pluralize }} needed</span>
-        {% endif %}
+{% if has_grade_policy %}
+<section class="gradebook-link">
+    <div>
+        <p class="eyebrow">Grade calculator</p>
+        <h2>See your grades and project your final score</h2>
+        <p>Published scores, attendance by day, and what-if estimates for work that is not graded yet.</p>
     </div>
-
-    {% if gradebook.description %}<p>{{ gradebook.description }}</p>{% endif %}
-    <p class="gradebook-note">
-        Instructor-published grades are filled automatically. Enter hypothetical
-        percentages for the remaining scores. A final projection appears only when
-        every planned item has a score.
-    </p>
-
-    {% if gradebook.errors %}
-        <div class="notice notice-error">
-            {% for error in gradebook.errors %}<div>{{ error }}</div>{% endfor %}
-        </div>
-    {% endif %}
-
-    <form method="get" action="{% url 'home' %}">
-        {% for category in gradebook.categories %}
-        <section class="grade-category">
-            <div class="grade-category-heading">
-                <div>
-                    <h3>{{ category.label }}</h3>
-                    <span>{{ category.weight|floatformat:-2 }}% of final score</span>
-                    {% if category.drop_lowest %}
-                        <span> · Lowest {{ category.drop_lowest }} dropped</span>
-                    {% endif %}
-                </div>
-                {% if category.complete %}
-                    <strong>
-                        {{ category.percentage|floatformat:2 }}%
-                        × {{ category.weight|floatformat:-2 }}%
-                        = {{ category.contribution|floatformat:2 }} points
-                    </strong>
-                {% else %}
-                    <span class="grade-pending">Pending scores</span>
-                {% endif %}
-            </div>
-
-            <div class="table-wrapper">
-                <table class="grade-table">
-                    <thead>
-                        <tr>
-                            <th>Item</th>
-                            <th>Score</th>
-                            <th>Item weight</th>
-                            <th>Use</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    {% for item in category.items %}
-                        <tr{% if item.dropped %} class="grade-dropped"{% endif %}>
-                            <td>{{ item.label }}</td>
-                            <td>
-                                {% if item.source == "official" %}
-                                    <strong>{{ item.points_awarded|floatformat:-2 }}</strong>
-                                    / {{ item.assessment_total|floatformat:-2 }}
-                                    = {{ item.percentage|floatformat:2 }}%
-                                    <span class="score-source">Published</span>
-                                {% else %}
-                                    <label class="grade-input-label">
-                                        <span class="visually-hidden">Hypothetical percentage for {{ item.label }}</span>
-                                        <input
-                                            class="grade-score-input"
-                                            type="number"
-                                            name="{{ item.input_name }}"
-                                            min="0"
-                                            max="100"
-                                            step="any"
-                                            value="{{ item.raw_value }}"
-                                            placeholder="—">
-                                        <span>%</span>
-                                    </label>
-                                    {% if item.source == "hypothetical" %}
-                                        <span class="score-source">Hypothetical</span>
-                                    {% endif %}
-                                {% endif %}
-                            </td>
-                            <td>{{ item.points_possible|floatformat:-2 }}</td>
-                            <td>
-                                {% if item.dropped %}
-                                    <span class="status status-closed">Dropped</span>
-                                {% elif item.source != "missing" %}
-                                    Counted
-                                {% else %}
-                                    Pending
-                                {% endif %}
-                            </td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </section>
-        {% endfor %}
-
-        <div class="gradebook-actions">
-            <button class="button button-primary" type="submit">Calculate projected grade</button>
-            <a class="button" href="{% url 'home' %}">Clear hypothetical scores</a>
-        </div>
-    </form>
-    <p class="gradebook-disclaimer">
-        This calculator is an estimate. Instructor records remain the official grades.
-    </p>
+    <a class="button button-primary" href="{% url 'grade_calculator' %}">Open grade calculator</a>
 </section>
 {% endif %}
 

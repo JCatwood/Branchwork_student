@@ -285,3 +285,56 @@ class AutoSubmitterTests(SimpleTestCase):
         submitter.run_once()
         submitter.run_once()
         self.assertEqual(submitted, ["exam"])
+
+
+class FinalGradePolicyCalculatorTests(SimpleTestCase):
+    def setUp(self):
+        from django.conf import settings
+        from .grade_calculator import load_grading_policy
+
+        self.policy = load_grading_policy(Path(settings.FINAL_GRADE_POLICY))
+        if self.policy is None:
+            self.skipTest("final_grade_policy.py is not in this repository")
+
+    def _gradebook(self, official, submitted=None, categories=None):
+        from .grade_calculator import build_gradebook
+
+        if categories is not None:
+            self.policy.CATEGORIES = categories
+        return build_gradebook(
+            self.policy,
+            {"name": "s", "student_id": "s", "directory_name": "missing"},
+            {},
+            official,
+            submitted or {},
+        )
+
+    def test_raw_average_and_policy_score_are_both_reported(self):
+        policy = self.policy
+        category = policy.Category(
+            id="homework", label="Homework", weight=100,
+            items=("hw1", "hw2", "hw3"), process=policy.drop_lowest(1),
+        )
+        official = {
+            "hw1": {"points_awarded": 8, "points_possible": 10},
+            "hw2": {"points_awarded": 5, "points_possible": 10},
+        }
+        gradebook = self._gradebook(official, {"grade_hw3": "100"}, [category])
+        (result,) = gradebook["categories"]
+        self.assertEqual(result["policy_name"], "Drop lowest")
+        self.assertAlmostEqual(result["raw_average"], (80 + 50 + 100) / 3)
+        self.assertAlmostEqual(result["score"], 90.0)
+        self.assertEqual(
+            [row["item"].dropped for row in result["rows"]], [False, True, False]
+        )
+        self.assertEqual(result["rows"][2]["source"], "hypothetical")
+        self.assertAlmostEqual(gradebook["final_score"], 90.0)
+        self.assertTrue(gradebook["uses_hypothetical"])
+
+    def test_out_of_range_hypothetical_is_rejected(self):
+        category = self.policy.Category(
+            id="exam", label="Exams", weight=100, items=("exam_01",),
+        )
+        gradebook = self._gradebook({}, {"grade_exam_01": "120"}, [category])
+        self.assertIn("between 0 and 100", gradebook["errors"][0])
+        self.assertIsNone(gradebook["categories"][0]["score"])
