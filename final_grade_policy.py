@@ -98,6 +98,18 @@ def keep_all(items: list[ItemScore]) -> list[ItemScore]:
     """Use every score as it is."""
     return items
 
+def drop_one_assignment(assignment_id: str) -> Callable[[list[ItemScore]], list[ItemScore]]:
+    """Drop one specific assignment"""
+
+    @policy(f"Drop the {assignment_id} entry")
+    def process(items: list[ItemScore]) -> list[ItemScore]:
+        return [
+            replace(item, dropped=True, note="dropped")
+            if item.id == assignment_id else item
+            for item in items
+        ]
+
+    return process
 
 def drop_lowest(count: int = 1) -> Callable[[list[ItemScore]], list[ItemScore]]:
     """Drop the ``count`` lowest available scores (ungraded items are kept)."""
@@ -221,7 +233,8 @@ CATEGORIES = [
         label="Homework",
         weight=25,
         items=tuple(f"homework_{number:02d}" for number in range(1, 8)),
-        process=drop_lowest(1),
+        process=chain(drop_one_assignment("homework_01"), drop_lowest(1)),
+        policy_name="Drop HW1 and the lowest"
     ),
     Category(
         id="exam",
