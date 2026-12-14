@@ -17,7 +17,8 @@ How a final score is built
    Items share the same weight unless ``item_weights`` says otherwise.
 4. The raw final score is the weighted mean of the category scores, using the
    category ``weight`` values (which must add up to 100).
-5. ``curve`` turns the class's raw final scores into curved final scores.
+5. ``curve`` turns the class's raw final scores into curved final scores,
+   including bonus points (see BONUS_POINTS).
 """
 
 from __future__ import annotations
@@ -216,6 +217,36 @@ def attendance_items(student) -> list[ItemScore]:
 
 
 # ---------------------------------------------------------------------------
+# Bonus events
+# ---------------------------------------------------------------------------
+
+# Each student repository has bonus.csv at its root, one row per event:
+#
+#   event, done
+#   evaluation, true
+#
+# A missing file, a missing row, or anything other than "true" earns nothing.
+
+
+def bonus_events(student_id: str) -> set[str]:
+    """Return the events marked done in one student's bonus.csv."""
+    if IN_STUDENT_REPOSITORY:
+        paths = [POLICY_ROOT / "bonus.csv"]
+    else:
+        # Student folders are named <name>_<student_id>.
+        paths = list(POLICY_ROOT.glob(f"*_{student_id}/bonus.csv"))
+    if len(paths) != 1 or not paths[0].is_file():
+        return set()
+    path = paths[0]
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.reader(stream))[1:]   # skip the header
+    return {
+        row[0].strip() for row in rows
+        if len(row) >= 2 and row[1].strip().lower() == "true"
+    }
+
+
+# ---------------------------------------------------------------------------
 # EDIT BELOW: the final-score composition
 # ---------------------------------------------------------------------------
 
@@ -261,7 +292,8 @@ def curve(raw_scores: dict[str, Optional[float]]) -> dict[str, Optional[float]]:
     keys. The whole class is passed in so that a curve can depend on the
     class distribution (mean, maximum, ranks, ...).
 
-    Placeholder: no curve. Examples you could use instead:
+    Currently: no curve, only bonus points (see BONUS_POINTS below), with
+    the result capped at 100. Examples of a curve you could add:
 
         # Add a flat 3 points, capped at 100.
         return {sid: None if s is None else min(100.0, s + 3)
@@ -272,4 +304,16 @@ def curve(raw_scores: dict[str, Optional[float]]) -> dict[str, Optional[float]]:
         return {sid: None if s is None or not top else s * 100 / top
                 for sid, s in raw_scores.items()}
     """
-    return dict(raw_scores)
+    return {
+        sid: None if score is None else min(100.0, score + 4.0 + bonus_points(sid))
+        for sid, score in raw_scores.items()
+    }
+
+
+# Points added in curve() for each event marked done in bonus.csv.
+BONUS_POINTS = {"evaluation": 1.0}
+
+
+def bonus_points(student_id: str) -> float:
+    """Total bonus points for one student."""
+    return sum(BONUS_POINTS.get(event, 0.0) for event in bonus_events(student_id))

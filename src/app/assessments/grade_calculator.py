@@ -4,6 +4,10 @@
 instructor's dashboard uses, so published scores are combined exactly as the
 instructor combines them. Students may add hypothetical percentages for items
 that have no published score yet.
+
+The final score is passed through the policy's ``curve`` (which also adds
+bonus points) with this student's score alone, so a curve that depends on
+the whole class cannot be reproduced here.
 """
 
 from __future__ import annotations
@@ -196,13 +200,21 @@ def build_gradebook(
 
     available = [c for c in categories if c["score"] is not None and c["weight"] > 0]
     final_score = _weighted_mean([(c["score"], c["weight"]) for c in available])
+    curved_score = final_score
+    if final_score is not None and callable(getattr(policy, "curve", None)):
+        try:
+            curved = policy.curve({student["student_id"]: final_score})[student["student_id"]]
+            curved_score = None if curved is None else float(curved)
+        except Exception as exc:
+            errors.append(f"Curve: {type(exc).__name__}: {exc}")
     missing_count = sum(c["pending"] for c in categories) + sum(
         1 for c in categories if c["score"] is None and c["weight"] > 0
     )
     return {
         "categories": categories,
         "errors": errors,
-        "final_score": final_score,
+        "final_score": final_score,      # before the curve
+        "curved_score": curved_score,    # after the curve and bonus points
         "missing_count": missing_count,
         "complete": missing_count == 0 and not errors,
         "unscored_items": policy.UNSCORED_ITEMS,

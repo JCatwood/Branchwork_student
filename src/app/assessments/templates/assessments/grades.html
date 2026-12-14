@@ -19,7 +19,10 @@
         </div>
         <div class="final-grade-result">
             <span>{% if gradebook.uses_hypothetical %}Projected{% else %}Current{% endif %} final score</span>
-            <strong>{% if gradebook.final_score is None %}—{% else %}{{ gradebook.final_score|floatformat:2 }}%{% endif %}</strong>
+            <strong>{% if gradebook.curved_score is None %}—{% else %}{{ gradebook.curved_score|floatformat:2 }}%{% endif %}</strong>
+            {% if gradebook.final_score is not None and gradebook.curved_score != gradebook.final_score %}
+                <span>{{ gradebook.final_score|floatformat:2 }}% before curve and bonus</span>
+            {% endif %}
             {% if gradebook.missing_count %}
                 <span>{{ gradebook.missing_count }} score{{ gradebook.missing_count|pluralize }} still pending</span>
             {% endif %}

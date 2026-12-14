@@ -331,6 +331,18 @@ class FinalGradePolicyCalculatorTests(SimpleTestCase):
         self.assertAlmostEqual(gradebook["final_score"], 90.0)
         self.assertTrue(gradebook["uses_hypothetical"])
 
+    def test_curve_is_applied_to_the_final_score(self):
+        category = self.policy.Category(
+            id="exam", label="Exams", weight=100, items=("exam_01",),
+        )
+        self.policy.curve = lambda scores: {
+            sid: None if s is None else min(100.0, s + 3) for sid, s in scores.items()
+        }
+        official = {"exam_01": {"points_awarded": 8, "points_possible": 10}}
+        gradebook = self._gradebook(official, categories=[category])
+        self.assertAlmostEqual(gradebook["final_score"], 80.0)
+        self.assertAlmostEqual(gradebook["curved_score"], 83.0)
+
     def test_out_of_range_hypothetical_is_rejected(self):
         category = self.policy.Category(
             id="exam", label="Exams", weight=100, items=("exam_01",),
